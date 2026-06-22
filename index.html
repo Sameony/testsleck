@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TITC – Slack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sidebar-bg: #3F0E40;
+    --sidebar-hover: rgba(255,255,255,0.08);
+    --sidebar-active: rgba(255,255,255,0.15);
+    --sidebar-text: rgba(255,255,255,0.72);
+    --sidebar-border: rgba(255,255,255,0.1);
+    --main-bg: #FFFFFF;
+    --header-border: #E8E8E8;
+    --msg-hover: #F8F8F8;
+    --timestamp: #616061;
+    --username: #1d1c1d;
+    --link: #1264a3;
+    --green: #2BAC76;
+    --composer-border: #c7c7c7;
+    --code-bg: #1d1c1d;
+    --font: 'Lato', sans-serif;
+  }
+
+  html, body { height: 100%; font-family: var(--font); font-size: 15px; color: var(--username); background: var(--sidebar-bg); }
+
+  #app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: 252px; min-width: 252px;
+    background: var(--sidebar-bg);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--sidebar-border);
+    flex-shrink: 0;
+  }
+
+  .ws-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--sidebar-border);
+    flex-shrink: 0;
+  }
+  .ws-header:hover { background: var(--sidebar-hover); }
+  .ws-name { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: -0.3px; }
+  .ws-arrow { color: rgba(255,255,255,0.55); font-size: 11px; margin-left: 3px; }
+  .new-msg-btn {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.7); cursor: pointer;
+    transition: background 0.12s;
+  }
+  .new-msg-btn:hover { background: var(--sidebar-hover); color: #fff; }
+  .new-msg-btn svg { width: 18px; height: 18px; }
+
+  .sidebar-search { padding: 8px 10px; flex-shrink: 0; }
+  .search-wrap {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 6px; padding: 5px 10px;
+    cursor: text; transition: all 0.15s;
+  }
+  .search-wrap:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.32); }
+  .search-wrap svg { color: rgba(255,255,255,0.5); width: 14px; height: 14px; flex-shrink: 0; }
+  .search-wrap input {
+    background: transparent; border: none; outline: none;
+    color: #fff; font-size: 14px; font-family: var(--font); width: 100%;
+  }
+  .search-wrap input::placeholder { color: rgba(255,255,255,0.5); }
+  .kbd { font-size: 11px; color: rgba(255,255,255,0.4); background: rgba(255,255,255,0.08); border-radius: 3px; padding: 1px 4px; flex-shrink: 0; }
+
+  .sidebar-nav { padding: 4px 0; flex-shrink: 0; }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 5px 16px; margin: 0 8px; border-radius: 6px;
+    color: var(--sidebar-text); cursor: pointer; font-size: 14.5px;
+    transition: background 0.12s;
+  }
+  .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+  .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+  .sidebar-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: 16px; }
+  .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 2px; }
+
+  .section-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 16px 4px 12px;
+    color: var(--sidebar-text); cursor: pointer;
+    transition: color 0.12s;
+  }
+  .section-hdr:hover { color: #fff; }
+  .section-hdr-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .chevron { font-size: 9px; }
+  .section-plus { font-size: 18px; line-height: 1; opacity: 0.7; }
+  .section-plus:hover { opacity: 1; }
+
+  .ch-item, .dm-item {
+    display: flex; align-items: center; gap: 7px;
+    padding: 3px 14px 3px 10px; margin: 0 8px; border-radius: 6px;
+    cursor: pointer; font-size: 14px; color: var(--sidebar-text);
+    transition: background 0.1s;
+  }
+  .ch-item:hover, .dm-item:hover { background: var(--sidebar-hover); color: #fff; }
+  .ch-item.active, .dm-item.active { background: var(--sidebar-active); color: #fff; }
+  .ch-item.unread { color: #fff; font-weight: 700; }
+  .ch-prefix { font-size: 15px; opacity: 0.65; }
+  .ch-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .dm-av-wrap { position: relative; width: 20px; height: 20px; flex-shrink: 0; }
+  .dm-av {
+    width: 20px; height: 20px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 900; color: #fff;
+  }
+  .dot {
+    position: absolute; bottom: -2px; right: -2px;
+    width: 8px; height: 8px; border-radius: 50%;
+    border: 2px solid var(--sidebar-bg);
+  }
+  .dot.on { background: var(--green); animation: pulse 2.5s infinite; }
+  .dot.off { background: transparent; border: 2px solid rgba(255,255,255,0.3); }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(43,172,118,0.5); }
+    50% { box-shadow: 0 0 0 3px rgba(43,172,118,0); }
+  }
+  .dm-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .add-link {
+    display: flex; align-items: center; gap: 8px;
+    padding: 3px 14px 3px 10px; margin: 1px 8px 0; border-radius: 6px;
+    cursor: pointer; font-size: 13.5px; color: var(--sidebar-text);
+    transition: background 0.1s;
+  }
+  .add-link:hover { background: var(--sidebar-hover); color: #fff; }
+  .plus-circle {
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 1.5px solid currentColor;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; line-height: 1; flex-shrink: 0;
+  }
+
+  /* ── MAIN ── */
+  #main { flex: 1; display: flex; flex-direction: row; background: #fff; overflow: hidden; min-width: 0; }
+  #view-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+  .ch-header {
+    display: flex; align-items: center;
+    padding: 10px 20px; border-bottom: 1px solid var(--header-border);
+    flex-shrink: 0; min-height: 49px; gap: 10px; background: #fff;
+  }
+  .ch-hdr-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .ch-hdr-avatar {
+    width: 28px; height: 28px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #fff; flex-shrink: 0;
+  }
+  .ch-hdr-name { font-size: 16px; font-weight: 900; color: var(--username); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .online-pill {
+    font-size: 11px; font-weight: 400; color: #fff;
+    background: var(--green); border-radius: 10px;
+    padding: 1px 7px; display: flex; align-items: center; gap: 4px;
+  }
+  .online-dot-sm { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+  .ch-hdr-desc { font-size: 13px; color: var(--timestamp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-hdr-right { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .hdr-btn {
+    width: 32px; height: 32px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--timestamp); transition: background 0.1s, color 0.1s;
+  }
+  .hdr-btn:hover { background: #f0f0f0; color: var(--username); }
+  .hdr-btn svg { width: 18px; height: 18px; }
+
+  /* ── MESSAGES ── */
+  #msg-list { flex: 1; overflow-y: auto; padding: 8px 0 4px; }
+  #msg-list::-webkit-scrollbar { width: 6px; }
+  #msg-list::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+  .day-div {
+    display: flex; align-items: center; margin: 14px 20px; gap: 10px;
+  }
+  .day-div::before, .day-div::after { content:''; flex:1; height:1px; background: var(--header-border); }
+  .day-label {
+    font-size: 12px; font-weight: 700; color: var(--timestamp);
+    border: 1px solid var(--header-border); border-radius: 20px; padding: 2px 10px; white-space: nowrap;
+  }
+
+  .msg-row {
+    display: flex; gap: 10px; padding: 3px 20px;
+    position: relative; transition: background 0.1s;
+  }
+  .msg-row:hover { background: var(--msg-hover); }
+  .msg-row:hover .msg-acts { opacity: 1; pointer-events: all; }
+
+  .av {
+    width: 36px; height: 36px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900; color: #fff;
+    flex-shrink: 0; margin-top: 2px; cursor: pointer;
+  }
+  .av-space { width: 36px; flex-shrink: 0; }
+
+  .msg-body { flex: 1; min-width: 0; }
+  .msg-hdr { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+  .msg-user { font-size: 14.5px; font-weight: 900; color: var(--username); cursor: pointer; }
+  .msg-user:hover { text-decoration: underline; }
+  .msg-time { font-size: 12px; color: var(--timestamp); cursor: pointer; }
+  .msg-time:hover { text-decoration: underline; }
+  .msg-text { font-size: 14.5px; line-height: 1.52; color: var(--username); word-break: break-word; }
+  .msg-text a { color: var(--link); text-decoration: none; }
+  .msg-text a:hover { text-decoration: underline; }
+
+  .inline-code {
+    background: #f8f8f8; border: 1px solid #e0e0e0;
+    border-radius: 3px; padding: 1px 5px;
+    font-family: 'Courier New', monospace; font-size: 13px; color: #c7254e;
+  }
+
+  .code-block {
+    background: #1d1c1d; color: #abb2bf;
+    border-radius: 6px; padding: 12px 16px; margin-top: 6px;
+    font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.6;
+    overflow-x: auto; white-space: pre;
+  }
+  .kw { color: #c678dd; }
+  .fn { color: #61afef; }
+  .str { color: #98c379; }
+  .cm { color: #5c6370; font-style: italic; }
+  .num { color: #d19a66; }
+  .err { color: #e06c75; }
+
+  .reactions { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  .rx {
+    display: flex; align-items: center; gap: 4px;
+    padding: 2px 7px; background: #f2f2f2; border: 1.5px solid #e8e8e8;
+    border-radius: 20px; cursor: pointer; font-size: 13px;
+    transition: all 0.1s; user-select: none;
+  }
+  .rx:hover { background: #e8e8e8; }
+  .rx.on { background: #e8f0fc; border-color: #1264a3; }
+  .rx-n { font-size: 12px; font-weight: 700; color: var(--timestamp); }
+  .rx.on .rx-n { color: #1264a3; }
+
+  /* Call log bubble */
+  .call-bubble {
+    display: flex; align-items: center; gap: 12px;
+    background: #f8f8f8; border: 1px solid var(--header-border);
+    border-radius: 8px; padding: 10px 14px; margin-top: 4px;
+    max-width: 340px;
+  }
+  .call-icon-wrap {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 17px;
+  }
+  .call-icon-wrap.ended { background: #f0f0f0; }
+  .call-icon-wrap.missed { background: #fde8e8; }
+  .call-icon-wrap.active { background: #e6f7f0; }
+  .call-info-wrap { flex: 1; }
+  .call-title { font-size: 14px; font-weight: 700; color: var(--username); }
+  .call-meta { font-size: 12px; color: var(--timestamp); margin-top: 1px; }
+  .call-dur {
+    display: inline-block; margin-top: 5px;
+    background: #e8e8e8; border-radius: 10px;
+    padding: 2px 9px; font-size: 12px; font-weight: 700; color: #444;
+  }
+  .call-dur.missed { background: #fde8e8; color: #c0392b; }
+
+  /* Standalone call-log row for Dhruv (no text msgs) */
+  .call-log-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px; cursor: pointer;
+    transition: background 0.1s;
+  }
+  .call-log-row:hover { background: var(--msg-hover); }
+  .clr-icon {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .clr-icon svg { width: 17px; height: 17px; }
+  .clr-icon.in  { background: #2BAC76; }
+  .clr-icon.out { background: #1264a3; }
+  .clr-icon.miss { background: #e53e3e; }
+  .clr-body { flex: 1; }
+  .clr-title { font-size: 14px; font-weight: 700; color: var(--username); }
+  .clr-meta { font-size: 12.5px; color: var(--timestamp); margin-top: 1px; }
+  .clr-dur { font-size: 12.5px; color: var(--timestamp); font-weight: 600; }
+
+  /* Thread reply indicator */
+  .thread-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 5px; cursor: pointer; font-size: 13px; color: var(--link);
+  }
+  .thread-link:hover .tl-text { text-decoration: underline; }
+  .tl-avs { display: flex; }
+  .tl-av {
+    width: 18px; height: 18px; border-radius: 3px;
+    margin-right: -3px; border: 1.5px solid #fff;
+    font-size: 8px; font-weight: 900; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tl-chevron { font-size: 11px; opacity: 0; transition: opacity 0.12s; }
+  .thread-link:hover .tl-chevron { opacity: 1; }
+
+  /* Message actions */
+  .msg-acts {
+    position: absolute; top: -14px; right: 20px;
+    background: #fff; border: 1px solid #e0e0e0;
+    border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    display: flex; opacity: 0; pointer-events: none;
+    transition: opacity 0.1s; z-index: 10; overflow: hidden;
+  }
+  .act-btn {
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #616061; font-size: 15px;
+    transition: background 0.1s;
+  }
+  .act-btn:hover { background: #f0f0f0; color: var(--username); }
+  .act-btn svg { width: 15px; height: 15px; }
+
+  .hover-ts {
+    position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+    font-size: 11px; color: var(--timestamp);
+    opacity: 0; pointer-events: none; white-space: nowrap;
+  }
+  .msg-row.cont { padding-top: 1px; padding-bottom: 1px; }
+  .msg-row.cont:hover .hover-ts { opacity: 1; }
+
+  /* ── COMPOSER ── */
+  .composer-wrap { padding: 8px 20px 14px; flex-shrink: 0; }
+  .composer {
+    border: 1.5px solid var(--composer-border); border-radius: 8px;
+    background: #fff; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .composer:focus-within { border-color: #1d9bd1; box-shadow: 0 0 0 3px rgba(29,155,209,0.1); }
+  .tb {
+    display: flex; align-items: center; padding: 5px 8px;
+    border-bottom: 1px solid var(--header-border); gap: 0;
+  }
+  .sep { width: 1px; height: 17px; background: var(--header-border); margin: 0 4px; flex-shrink: 0; }
+  .tb-btn {
+    width: 27px; height: 27px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #616061; font-size: 13px; font-weight: 700;
+    transition: background 0.1s; user-select: none;
+  }
+  .tb-btn:hover { background: #f0f0f0; color: var(--username); }
+  .tb-btn svg { width: 14px; height: 14px; }
+  .composer-body { display: flex; align-items: flex-end; padding: 8px 12px; gap: 8px; }
+  #c-input {
+    flex: 1; border: none; outline: none; resize: none;
+    font-family: var(--font); font-size: 15px; color: var(--username);
+    min-height: 22px; max-height: 180px; line-height: 1.5; background: transparent;
+  }
+  #c-input::placeholder { color: #c7c7c7; }
+  .send-btn {
+    width: 32px; height: 32px; border-radius: 6px; background: var(--green);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #fff; flex-shrink: 0; transition: background 0.15s, transform 0.1s;
+  }
+  .send-btn:hover { background: #249566; }
+  .send-btn:active { transform: scale(0.92); }
+  .send-btn.off { background: #d4d4d4; cursor: default; }
+  .send-btn.off:hover { background: #d4d4d4; }
+  .send-btn svg { width: 16px; height: 16px; }
+
+  /* ── THREAD PANEL ── */
+  #thread-panel {
+    width: 0; min-width: 0; background: #fff;
+    border-left: 1px solid var(--header-border);
+    display: flex; flex-direction: column;
+    overflow: hidden; flex-shrink: 0;
+    transition: width 0.22s ease, min-width 0.22s ease;
+  }
+  #thread-panel.open { width: 350px; min-width: 350px; }
+  .tp-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid var(--header-border); flex-shrink: 0;
+  }
+  .tp-title { font-size: 16px; font-weight: 900; color: var(--username); }
+  .tp-sub { font-size: 12.5px; color: var(--timestamp); margin-top: 1px; }
+  .tp-close {
+    width: 28px; height: 28px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--timestamp); transition: background 0.12s;
+  }
+  .tp-close:hover { background: #f0f0f0; color: var(--username); }
+  .tp-close svg { width: 15px; height: 15px; }
+  .tp-msgs { flex: 1; overflow-y: auto; padding: 10px 0 6px; }
+  .tp-msgs::-webkit-scrollbar { width: 4px; }
+  .tp-msgs::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+  .tp-divider { text-align: center; font-size: 12px; font-weight: 700; color: var(--timestamp); padding: 8px 0; }
+  .tp-compose { padding: 8px 12px 12px; flex-shrink: 0; }
+  .tp-box {
+    border: 1.5px solid var(--composer-border); border-radius: 8px; overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .tp-box:focus-within { border-color: #1d9bd1; box-shadow: 0 0 0 3px rgba(29,155,209,0.1); }
+  .tp-input {
+    width: 100%; border: none; outline: none; resize: none;
+    padding: 9px 12px; font-family: var(--font); font-size: 14px; color: var(--username);
+    min-height: 38px; background: transparent; display: block;
+  }
+  .tp-input::placeholder { color: #c7c7c7; }
+  .tp-foot {
+    display: flex; align-items: center; justify-content: flex-end;
+    padding: 4px 8px 6px; border-top: 1px solid var(--header-border);
+  }
+  .tp-send {
+    width: 27px; height: 27px; border-radius: 5px; background: var(--green);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #fff; transition: background 0.15s;
+  }
+  .tp-send:hover { background: #249566; }
+  .tp-send svg { width: 13px; height: 13px; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg-row.new { animation: fadeUp 0.18s ease forwards; }
+
+  /* Empty DM state */
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: var(--timestamp); text-align: center; padding: 40px;
+  }
+  .empty-state .es-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state .es-title { font-size: 18px; font-weight: 700; color: var(--username); margin-bottom: 6px; }
+  .empty-state .es-sub { font-size: 14px; }
+
+  /* No-composer label */
+  .no-compose-label {
+    padding: 12px 20px 16px; flex-shrink: 0; text-align: center;
+    font-size: 13px; color: var(--timestamp);
+    border-top: 1px solid var(--header-border);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<nav id="sidebar">
+
+  <div class="ws-header">
+    <div>
+      <span class="ws-name">TITC</span>
+      <span class="ws-arrow">▾</span>
+    </div>
+    <div class="new-msg-btn" title="New message">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z"/><path fill-rule="evenodd" d="M2 6a2 2 0 012-2h4a1 1 0 010 2H4v10h10v-4a1 1 0 112 0v4a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" clip-rule="evenodd"/></svg>
+    </div>
+  </div>
+
+  <div class="sidebar-search">
+    <div class="search-wrap">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+      <input type="text" placeholder="Jump to…" />
+      <span class="kbd">⌘K</span>
+    </div>
+  </div>
+
+  <div class="sidebar-nav">
+    <div class="nav-item">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
+      Home
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg>
+      DMs
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/></svg>
+      Activity
+    </div>
+  </div>
+
+  <div class="sidebar-scroll">
+
+    <!-- Channels -->
+    <div>
+      <div class="section-hdr">
+        <div class="section-hdr-title"><span class="chevron">▶</span> Channels</div>
+        <div class="section-plus">+</div>
+      </div>
+      <div class="ch-item" onclick="switchSidebar(this,'general')">
+        <span class="ch-prefix">#</span><span class="ch-name">general</span>
+      </div>
+      <div class="ch-item" onclick="switchSidebar(this,'dev')">
+        <span class="ch-prefix">#</span><span class="ch-name">dev</span>
+      </div>
+      <div class="ch-item" onclick="switchSidebar(this,'random')">
+        <span class="ch-prefix">#</span><span class="ch-name">random</span>
+      </div>
+      <div class="add-link"><div class="plus-circle">+</div> Add channels</div>
+    </div>
+
+    <!-- DMs -->
+    <div style="margin-top:8px">
+      <div class="section-hdr">
+        <div class="section-hdr-title"><span class="chevron">▶</span> Direct messages</div>
+        <div class="section-plus">+</div>
+      </div>
+
+      <!-- Sam (you) -->
+      <div class="dm-item" onclick="switchSidebar(this,'sam')">
+        <div class="dm-av-wrap">
+          <div class="dm-av" style="background:#ECB22E">SM</div>
+          <div class="dot on"></div>
+        </div>
+        <span class="dm-name">Sam (you)</span>
+      </div>
+
+      <!-- Ayush — active -->
+      <div class="dm-item active" id="dm-ayush" onclick="switchSidebar(this,'ayush')">
+        <div class="dm-av-wrap">
+          <div class="dm-av" style="background:#E01E5A">AY</div>
+          <div class="dot on"></div>
+        </div>
+        <span class="dm-name">Ayush</span>
+      </div>
+
+      <!-- Dhruv -->
+      <div class="dm-item" id="dm-dhruv" onclick="switchSidebar(this,'dhruv')">
+        <div class="dm-av-wrap">
+          <div class="dm-av" style="background:#36C5F0">DV</div>
+          <div class="dot off"></div>
+        </div>
+        <span class="dm-name">Dhruv</span>
+      </div>
+
+      <!-- Shantanu -->
+      <div class="dm-item" onclick="switchSidebar(this,'shantanu')">
+        <div class="dm-av-wrap">
+          <div class="dm-av" style="background:#2EB67D">ST</div>
+          <div class="dot off"></div>
+        </div>
+        <span class="dm-name">Shantanu</span>
+      </div>
+
+      <!-- TITCgitlab -->
+      <div class="dm-item" onclick="switchSidebar(this,'gitlab')">
+        <div class="dm-av-wrap">
+          <div class="dm-av" style="background:#FC6D26; border-radius:50%">GL</div>
+          <div class="dot off"></div>
+        </div>
+        <span class="dm-name">TITCgitlab</span>
+      </div>
+
+      <div class="add-link"><div class="plus-circle">+</div> Add teammates</div>
+    </div>
+
+  </div>
+</nav>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main id="main">
+<div id="view-area">
+
+  <!-- ─── AYUSH VIEW (default) ─── -->
+  <div id="view-ayush" class="view-wrapper" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+
+    <div class="ch-header">
+      <div class="ch-hdr-left">
+        <div class="ch-hdr-avatar" style="background:#E01E5A">AY</div>
+        <div>
+          <div class="ch-hdr-name">
+            Ayush
+            <span class="online-pill"><span class="online-dot-sm"></span> Active</span>
+          </div>
+        </div>
+      </div>
+      <div class="ch-hdr-right">
+        <div class="hdr-btn" title="Huddle">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+        </div>
+        <div class="hdr-btn" title="Search">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+        </div>
+        <div class="hdr-btn" title="More">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div id="msg-list" style="flex:1; overflow-y:auto; padding: 8px 0 4px;">
+
+      <!-- ── 3:00 PM call started ── -->
+      <div class="day-div"><span class="day-label">Today</span></div>
+
+      <div class="msg-row" style="margin-top:4px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr">
+            <span class="msg-user">Ayush</span>
+            <span class="msg-time">3:00 PM</span>
+          </div>
+          <div class="call-bubble">
+            <div class="call-icon-wrap active">🎧</div>
+            <div class="call-info-wrap">
+              <div class="call-title">Huddle call started</div>
+              <div class="call-meta">Ayush started a huddle</div>
+            </div>
+          </div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg>
+          </div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- ── 4:01 PM ── -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr">
+            <span class="msg-user">Ayush</span>
+            <span class="msg-time">4:01 PM</span>
+          </div>
+          <div class="msg-text">sir ye error aa rhi hai, kuch samajh nhi aa rha 😭</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush cont — code snippet -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:01 PM</span>
+        <div class="msg-body">
+          <div class="code-block"><span class="err">MongooseError: Operation `users.findOne()` buffering timed out after 10000ms</span>
+    <span class="cm">at Timeout.<anonymous> (/app/node_modules/mongoose/lib/drivers/node-mongodb-native/collection.js:151:23)</span>
+    <span class="cm">at listOnTimeout (node:internal/timers:564:17)</span>
+    <span class="cm">at process.processTimers (node:internal/timers:507:7)</span></div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam reply -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr">
+            <span class="msg-user">Sam</span>
+            <span class="msg-time">4:06 PM</span>
+          </div>
+          <div class="msg-text">ye mongoose connection issue lag rha hai, apna <span class="inline-code">.env</span> check kar — <span class="inline-code">MONGODB_URI</span> sahi hai?</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam cont -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:06 PM</span>
+        <div class="msg-body">
+          <div class="msg-text">aur ye bhi dekh — <span class="inline-code">mongoose.connect()</span> call ho rha hai na server start hone se pehle?</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:09 PM</span></div>
+          <div class="msg-text">haan URI toh sahi hai, copy kiya tha atlas se directly</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush cont — server.js snippet -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:09 PM</span>
+        <div class="msg-body">
+          <div class="msg-text">ye mera server.js hai dekh:</div>
+          <div class="code-block"><span class="kw">const</span> express = <span class="fn">require</span>(<span class="str">'express'</span>);
+<span class="kw">const</span> app = <span class="fn">express</span>();
+
+app.<span class="fn">listen</span>(<span class="num">3000</span>, () => {
+  console.<span class="fn">log</span>(<span class="str">'Server running'</span>);
+});
+
+<span class="cm">// mongoose connect niche hai</span>
+<span class="fn">mongoose</span>.<span class="fn">connect</span>(process.env.<span class="fn">MONGODB_URI</span>);</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">4:12 PM</span></div>
+          <div class="msg-text">arre bhai yahi toh problem hai 😂</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam cont — fix -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:12 PM</span>
+        <div class="msg-body">
+          <div class="msg-text"><span class="inline-code">mongoose.connect()</span> pehle karna hai, <span class="inline-code">.then()</span> mein server start kar. aisa kar:</div>
+          <div class="code-block"><span class="fn">mongoose</span>.<span class="fn">connect</span>(process.env.<span class="fn">MONGODB_URI</span>)
+  .<span class="fn">then</span>(() => {
+    console.<span class="fn">log</span>(<span class="str">'MongoDB connected'</span>);
+    app.<span class="fn">listen</span>(<span class="num">3000</span>, () => {
+      console.<span class="fn">log</span>(<span class="str">'Server running on port 3000'</span>);
+    });
+  })
+  .<span class="fn">catch</span>((err) => console.<span class="fn">error</span>(err));</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:16 PM</span></div>
+          <div class="msg-text">ok kar diya, ab ye aa rha hai 😅</div>
+          <div class="code-block"><span class="err">TypeError: Cannot read properties of undefined (reading 'id')
+    at authMiddleware (/app/src/middleware/auth.js:12:22)
+    at Layer.handle [as handle_request] (/app/node_modules/express/lib/router/layer.js:95:5)</span></div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">4:19 PM</span></div>
+          <div class="msg-text">auth.js dikha bhai, line 12 ke aaspaas</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush — auth snippet -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:21 PM</span></div>
+          <div class="code-block"><span class="kw">const</span> <span class="fn">authMiddleware</span> = (req, res, next) => {
+  <span class="kw">const</span> token = req.headers[<span class="str">'authorization'</span>];
+  <span class="kw">const</span> decoded = jwt.<span class="fn">verify</span>(token, process.env.<span class="fn">JWT_SECRET</span>);
+  req.user = decoded;
+  <span class="cm">// line 12 ↓</span>
+  <span class="err">res.locals.userId = req.user.id;</span>
+  <span class="fn">next</span>();
+};</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">4:24 PM</span></div>
+          <div class="msg-text">tera <span class="inline-code">jwt.verify()</span> synchronous use kar rha hai bina try-catch ke — agar token invalid ya missing ho toh crash karega</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam cont -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:24 PM</span>
+        <div class="msg-body">
+          <div class="msg-text">ye kar:</div>
+          <div class="code-block"><span class="kw">const</span> <span class="fn">authMiddleware</span> = (req, res, next) => {
+  <span class="kw">try</span> {
+    <span class="kw">const</span> token = req.headers[<span class="str">'authorization'</span>]?.split(<span class="str">' '</span>)[<span class="num">1</span>];
+    <span class="kw">if</span> (!token) <span class="kw">return</span> res.<span class="fn">status</span>(<span class="num">401</span>).<span class="fn">json</span>({ message: <span class="str">'No token'</span> });
+    <span class="kw">const</span> decoded = jwt.<span class="fn">verify</span>(token, process.env.<span class="fn">JWT_SECRET</span>);
+    req.user = decoded;
+    <span class="fn">next</span>();
+  } <span class="kw">catch</span> (err) {
+    <span class="kw">return</span> res.<span class="fn">status</span>(<span class="num">401</span>).<span class="fn">json</span>({ message: <span class="str">'Invalid token'</span> });
+  }
+};</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:28 PM</span></div>
+          <div class="msg-text">ohhh samjha, Bearer split karna tha! kar diya</div>
+          <div class="reactions">
+            <div class="rx" onclick="toggleRx(this)"><span>🤦</span><span class="rx-n">1</span></div>
+          </div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush cont -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:29 PM</span>
+        <div class="msg-body">
+          <div class="msg-text">ab ek aur cheez hai, route pe 404 aa rha hai even after fix</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">4:31 PM</span></div>
+          <div class="msg-text">app.js mein route register kiya? <span class="inline-code">app.use('/api/user', userRoutes)</span> wala</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:33 PM</span></div>
+          <div class="msg-text">nhi kiya tha 😅😅 kar diya ab</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush cont -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:34 PM</span>
+        <div class="msg-body">
+          <div class="msg-text">sir postman par chal gya.</div>
+          <div class="reactions">
+            <div class="rx on" onclick="toggleRx(this)"><span>🎉</span><span class="rx-n">1</span></div>
+          </div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">4:35 PM</span></div>
+          <div class="msg-text">good good, ab baaki routes bhi test kar lo sab. aur thoda inventory khali karo, khud hi confuse ho jate ho, dusro ko bhi confuse krte ho.</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Call ended -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr">
+            <span class="msg-user">Sam</span>
+            <span class="msg-time">4:41 PM</span>
+          </div>
+          <div class="call-bubble">
+            <div class="call-icon-wrap ended">🎧</div>
+            <div class="call-info-wrap">
+              <div class="call-title">Huddle call ended</div>
+              <div class="call-meta">Started at 3:00 PM</div>
+              <span class="call-dur">1 hr 41 min</span>
+            </div>
+          </div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush final message -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:44 PM</span></div>
+          <div class="msg-text">ho gya sir ✅🙏</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn" onclick="openThread()"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7z" clip-rule="evenodd"/></svg></div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam ack -->
+      <div class="msg-row cont" style="margin-bottom:8px">
+        <div class="av-space"></div>
+        <span class="hover-ts">4:44 PM</span>
+        <div class="msg-body">
+          <div class="msg-text">👍</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+    </div><!-- /#msg-list -->
+
+    <!-- Composer -->
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="tb">
+          <div class="tb-btn"><strong>B</strong></div>
+          <div class="tb-btn"><em>I</em></div>
+          <div class="tb-btn"><s>S</s></div>
+          <div class="sep"></div>
+          <div class="tb-btn">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"/></svg>
+          </div>
+          <div class="sep"></div>
+          <div class="tb-btn">@</div>
+          <div class="tb-btn">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 100-2 1 1 0 000 2zm7-1a1 1 0 11-2 0 1 1 0 012 0zm-.464 5.535a1 1 0 10-1.415-1.414 3 3 0 01-4.242 0 1 1 0 00-1.415 1.414 5 5 0 007.072 0z" clip-rule="evenodd"/></svg>
+          </div>
+          <div class="sep"></div>
+          <div class="tb-btn">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a3 3 0 00-3 3v4a5 5 0 0010 0V7a1 1 0 112 0v4a7 7 0 11-14 0V7a5 5 0 0110 0v4a3 3 0 11-6 0V7a1 1 0 012 0v4a1 1 0 102 0V7a3 3 0 00-3-3z" clip-rule="evenodd"/></svg>
+          </div>
+        </div>
+        <div class="composer-body">
+          <textarea id="c-input" rows="1" placeholder="Message Ayush"></textarea>
+          <div class="send-btn off" id="send-btn" onclick="sendMsg()">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#view-ayush -->
+
+
+  <!-- ─── DHRUV VIEW ─── -->
+  <div id="view-dhruv" class="view-wrapper" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+
+    <div class="ch-header">
+      <div class="ch-hdr-left">
+        <div class="ch-hdr-avatar" style="background:#36C5F0">DV</div>
+        <div>
+          <div class="ch-hdr-name">Dhruv</div>
+          <div class="ch-hdr-desc" style="font-size:12px; color:var(--timestamp);">Away · Last seen today 6:02 AM</div>
+        </div>
+      </div>
+      <div class="ch-hdr-right">
+        <div class="hdr-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="hdr-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+      </div>
+    </div>
+
+    <div style="flex:1; overflow-y:auto; padding:8px 0;">
+
+      <div class="day-div"><span class="day-label">2 days ago</span></div>
+
+      <div class="call-log-row">
+        <div class="clr-icon in"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">Dhruv called you</div>
+          <div class="clr-meta">11:48 PM · Incoming call</div>
+        </div>
+        <div class="clr-dur">23 min</div>
+      </div>
+
+      <div class="day-div"><span class="day-label">Yesterday</span></div>
+
+      <div class="call-log-row">
+        <div class="clr-icon in"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">Dhruv called you</div>
+          <div class="clr-meta">12:18 AM · Incoming call</div>
+        </div>
+        <div class="clr-dur">47 min</div>
+      </div>
+
+      <div class="call-log-row">
+        <div class="clr-icon miss"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">Missed call from Dhruv</div>
+          <div class="clr-meta">3:07 AM · You didn't pick up</div>
+        </div>
+        <div class="clr-dur" style="color:#e53e3e;">Missed</div>
+      </div>
+
+      <div class="call-log-row">
+        <div class="clr-icon in"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">Dhruv called you</div>
+          <div class="clr-meta">3:15 AM · Incoming call</div>
+        </div>
+        <div class="clr-dur">18 min</div>
+      </div>
+
+      <div class="call-log-row">
+        <div class="clr-icon in"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">Dhruv called you</div>
+          <div class="clr-meta">11:44 PM · Incoming call</div>
+        </div>
+        <div class="clr-dur">1 hr 12 min</div>
+      </div>
+
+      <div class="day-div"><span class="day-label">Today</span></div>
+
+      <div class="call-log-row">
+        <div class="clr-icon in"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">Dhruv called you</div>
+          <div class="clr-meta">2:30 AM · Incoming call</div>
+        </div>
+        <div class="clr-dur">34 min</div>
+      </div>
+
+      <div class="call-log-row">
+        <div class="clr-icon out"><svg viewBox="0 0 20 20" fill="white"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg></div>
+        <div class="clr-body">
+          <div class="clr-title">You called Dhruv</div>
+          <div class="clr-meta">5:55 AM · Outgoing call</div>
+        </div>
+        <div class="clr-dur">8 min</div>
+      </div>
+
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="tb">
+          <div class="tb-btn"><strong>B</strong></div>
+          <div class="tb-btn"><em>I</em></div>
+          <div class="sep"></div>
+          <div class="tb-btn">@</div>
+          <div class="tb-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 100-2 1 1 0 000 2zm7-1a1 1 0 11-2 0 1 1 0 012 0zm-.464 5.535a1 1 0 10-1.415-1.414 3 3 0 01-4.242 0 1 1 0 00-1.415 1.414 5 5 0 007.072 0z" clip-rule="evenodd"/></svg></div>
+        </div>
+        <div class="composer-body">
+          <textarea class="c-input-dhruv" rows="1" placeholder="Message Dhruv" style="flex:1;border:none;outline:none;resize:none;font-family:var(--font);font-size:15px;color:var(--username);min-height:22px;max-height:180px;line-height:1.5;background:transparent;"></textarea>
+          <div class="send-btn off">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#view-dhruv -->
+
+
+  <!-- ─── GENERAL VIEW ─── -->
+  <div id="view-general" class="view-wrapper" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+
+    <div class="ch-header">
+      <div class="ch-hdr-left">
+        <div class="ch-hdr-name"><span style="font-size:18px;opacity:.6;">#</span>&nbsp;general</div>
+        <div class="ch-hdr-desc">TITC team — announcements, standups</div>
+      </div>
+      <div class="ch-hdr-right">
+        <div class="hdr-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg></div>
+        <div class="hdr-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+      </div>
+    </div>
+
+    <div style="flex:1; overflow-y:auto; padding:8px 0;">
+      <div class="day-div"><span class="day-label">Today</span></div>
+
+      <!-- Ayush -->
+      <div class="msg-row">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">9:58 AM</span></div>
+          <div class="msg-text">good morning sir 🙏 aaj standup 10:30 pe hi hai na?</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Dhruv -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#36C5F0">DV</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Dhruv</span><span class="msg-time">10:02 AM</span></div>
+          <div class="msg-text">good morning sir, main thoda late aaunga — raat 4 baje tak kaam tha deployment pe 😴</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">10:04 AM</span></div>
+          <div class="msg-text">haan 10:30 hi hai, Dhruv aaram se aana, join karo jab ready ho</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">10:06 AM</span></div>
+          <div class="msg-text">sir ek cheez poochni thi — Shantanu sir kahan hain? kal bhi standup mein nahi aaye the</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Dhruv -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#36C5F0">DV</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Dhruv</span><span class="msg-time">10:08 AM</span></div>
+          <div class="msg-text">sir maine bhi unhe ping kiya tha kal raat ko, read nahi kiya abhi tak 👀</div>
+          <div class="reactions">
+            <div class="rx" onclick="toggleRx(this)"><span>💀</span><span class="rx-n">2</span></div>
+          </div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">10:10 AM</span></div>
+          <div class="msg-text">koi call karo unhe, ho sakta hai phone pe nahi dekh rahe</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">10:12 AM</span></div>
+          <div class="msg-text">kar raha hun sir</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush cont -->
+      <div class="msg-row cont">
+        <div class="av-space"></div>
+        <span class="hover-ts">10:14 AM</span>
+        <div class="msg-body">
+          <div class="msg-text">nahi utha rahe sir 😅 shayad so rahe hain</div>
+          <div class="reactions">
+            <div class="rx on" onclick="toggleRx(this)"><span>😂</span><span class="rx-n">3</span></div>
+          </div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Dhruv -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#36C5F0">DV</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Dhruv</span><span class="msg-time">10:15 AM</span></div>
+          <div class="msg-text">sir ye toh Shantanu sir ki daily schedule hai 💀 kal bhi yahi hua tha</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Sam -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">10:17 AM</span></div>
+          <div class="msg-text">theek hai, hum 10:30 pe start kar lete hain, baad mein bata dena unhe kya hua standup mein</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Ayush + Dhruv both reply -->
+      <div class="msg-row" style="margin-top:10px">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">10:18 AM</span></div>
+          <div class="msg-text">ji sir 👍</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+      <div class="msg-row" style="margin-top:4px; margin-bottom:8px">
+        <div class="av" style="background:#36C5F0">DV</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Dhruv</span><span class="msg-time">10:19 AM</span></div>
+          <div class="msg-text">okay sir, main 10:35 tak aa jaunga 🙏</div>
+        </div>
+        <div class="msg-acts">
+          <div class="act-btn">😊</div>
+          <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="tb">
+          <div class="tb-btn"><strong>B</strong></div>
+          <div class="tb-btn"><em>I</em></div>
+          <div class="sep"></div>
+          <div class="tb-btn">@</div>
+          <div class="tb-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 100-2 1 1 0 000 2zm7-1a1 1 0 11-2 0 1 1 0 012 0zm-.464 5.535a1 1 0 10-1.415-1.414 3 3 0 01-4.242 0 1 1 0 00-1.415 1.414 5 5 0 007.072 0z" clip-rule="evenodd"/></svg></div>
+        </div>
+        <div class="composer-body">
+          <textarea rows="1" placeholder="Message #general" style="flex:1;border:none;outline:none;resize:none;font-family:var(--font);font-size:15px;color:var(--username);min-height:22px;max-height:180px;line-height:1.5;background:transparent;"></textarea>
+          <div class="send-btn off"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#view-general -->
+
+  <!-- ─── GENERIC / CHANNEL VIEW ─── -->
+  <div id="view-generic" class="view-wrapper" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+    <div class="ch-header">
+      <div class="ch-hdr-left">
+        <div id="gen-title" class="ch-hdr-name" style="font-size:16px;font-weight:900;">#general</div>
+      </div>
+      <div class="ch-hdr-right">
+        <div class="hdr-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+      </div>
+    </div>
+    <div class="empty-state" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--timestamp);padding:40px;">
+      <div style="font-size:44px;margin-bottom:12px;">💬</div>
+      <div style="font-size:17px;font-weight:700;color:var(--username);margin-bottom:6px;" id="gen-empty-title">This is #general</div>
+      <div style="font-size:14px;color:var(--timestamp);">Start the conversation</div>
+    </div>
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="composer-body">
+          <textarea rows="1" id="gen-input" placeholder="Message" style="flex:1;border:none;outline:none;resize:none;font-family:var(--font);font-size:15px;color:var(--username);min-height:22px;max-height:180px;line-height:1.5;background:transparent;"></textarea>
+          <div class="send-btn off">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /#view-area -->
+
+  <!-- ─── THREAD PANEL ─── -->
+  <div id="thread-panel">
+    <div class="tp-hdr">
+      <div>
+        <div class="tp-title">Thread</div>
+        <div class="tp-sub">Ayush</div>
+      </div>
+      <div class="tp-close" onclick="closeThread()">
+        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      </div>
+    </div>
+    <div class="tp-msgs">
+      <div class="msg-row">
+        <div class="av" style="background:#E01E5A">AY</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Ayush</span><span class="msg-time">4:01 PM</span></div>
+          <div class="msg-text">sir ye error aa rhi hai, kuch samajh nhi aa rha 😭</div>
+        </div>
+      </div>
+      <div class="tp-divider">1 reply</div>
+      <div class="msg-row">
+        <div class="av" style="background:#ECB22E">SM</div>
+        <div class="msg-body">
+          <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">4:06 PM</span></div>
+          <div class="msg-text">ye mongoose connection issue lag rha hai</div>
+        </div>
+      </div>
+    </div>
+    <div class="tp-compose">
+      <div class="tp-box">
+        <textarea class="tp-input" rows="2" placeholder="Reply…"></textarea>
+        <div class="tp-foot">
+          <div class="tp-send">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+  // ── Sidebar switching
+  const views = { ayush:'view-ayush', dhruv:'view-dhruv', general:'view-generic', dev:'view-generic', random:'view-generic', sam:'view-generic', shantanu:'view-generic', gitlab:'view-generic' };
+  const genTitles = { general:'#general', dev:'#dev', random:'#random', sam:'Sam (you)', shantanu:'Shantanu', gitlab:'TITCgitlab' };
+
+  function switchSidebar(el, key) {
+    // sidebar highlight
+    document.querySelectorAll('.ch-item, .dm-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+
+    // hide all views
+    document.querySelectorAll('.view-wrapper').forEach(v => v.style.display = 'none');
+
+    const viewId = views[key];
+    const view = document.getElementById(viewId);
+    view.style.display = 'flex';
+    view.style.flexDirection = 'column';
+    view.style.flex = '1';
+    view.style.overflow = 'hidden';
+
+    if (viewId === 'view-generic' && genTitles[key]) {
+      document.getElementById('gen-title').textContent = genTitles[key];
+      document.getElementById('gen-empty-title').textContent = 'This is ' + genTitles[key];
+      document.getElementById('gen-input').placeholder = 'Message ' + genTitles[key];
+    }
+
+    // close thread when switching
+    closeThread();
+  }
+
+  // ── Composer
+  const cInput = document.getElementById('c-input');
+  const sendBtn = document.getElementById('send-btn');
+
+  cInput.addEventListener('input', () => {
+    cInput.style.height = 'auto';
+    cInput.style.height = Math.min(cInput.scrollHeight, 180) + 'px';
+    sendBtn.classList.toggle('off', cInput.value.trim().length === 0);
+  });
+  cInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  });
+
+  function sendMsg() {
+    const txt = cInput.value.trim();
+    if (!txt) return;
+    const list = document.getElementById('msg-list');
+    const now = new Date();
+    const t = now.toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+    const row = document.createElement('div');
+    row.className = 'msg-row new';
+    row.style.marginTop = '10px';
+    row.innerHTML = `
+      <div class="av" style="background:#ECB22E">SM</div>
+      <div class="msg-body">
+        <div class="msg-hdr"><span class="msg-user">Sam</span><span class="msg-time">${t}</span></div>
+        <div class="msg-text">${esc(txt)}</div>
+      </div>
+      <div class="msg-acts">
+        <div class="act-btn">😊</div>
+        <div class="act-btn"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg></div>
+      </div>`;
+    list.appendChild(row);
+    list.scrollTop = list.scrollHeight;
+    cInput.value = '';
+    cInput.style.height = 'auto';
+    sendBtn.classList.add('off');
+  }
+
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Reactions
+  function toggleRx(el) {
+    const n = el.querySelector('.rx-n');
+    const c = parseInt(n.textContent);
+    el.classList.toggle('on');
+    n.textContent = el.classList.contains('on') ? c + 1 : c - 1;
+  }
+
+  // ── Thread panel
+  function openThread() {
+    document.getElementById('thread-panel').classList.add('open');
+  }
+  function closeThread() {
+    document.getElementById('thread-panel').classList.remove('open');
+  }
+
+  // ── Auto-scroll to bottom on load
+  const ml = document.getElementById('msg-list');
+  if (ml) ml.scrollTop = ml.scrollHeight;
+</script>
+</body>
+</html>
